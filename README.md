@@ -21,25 +21,24 @@ Aplikasi Android ruang kerja kolaborasi multi-AI (multi-agent workspace).
 5. AI lokal on-device (target RAM 8 GB, GGUF Q4_K_M)
 
 ## Stack
-Kotlin, Jetpack Compose (Material 3), Hilt, Navigation Compose, Coroutines/Flow. Room untuk database lokal; jaringan menyusul.
+Kotlin, Jetpack Compose (Material 3), Hilt, Navigation Compose, Coroutines/Flow. Room untuk database lokal, OkHttp untuk jaringan.
 
 ## Struktur
 ```
 app/src/main/java/com/odyssey
 ├─ OdysseyApp.kt, MainActivity.kt
 ├─ core/di        (modul Hilt)
-├─ data           (local: Room entity, DAO, database; repository)
+├─ data           (local: Room; remote: klien penyedia AI; secure: penyimpanan kunci; repository)
 ├─ domain/model   (model data inti)
 ├─ engine         (antarmuka LlmProvider)
 ├─ update         (pembaruan aplikasi dari GitHub Releases)
 └─ ui             (theme, navigation, workspace, settings)
 ```
-Lapisan jaringan (`data/remote`) ditambahkan di Tahap 3.
 
 ## Roadmap
 1. Fondasi proyek dan arsitektur (selesai)
 2. Database lokal (Room) (selesai)
-3. Lapisan jaringan dan BYOK
+3. Lapisan jaringan dan BYOK (selesai)
 4. Chat satu AI dengan streaming
 5. Multi-agen
 6. Multimodal

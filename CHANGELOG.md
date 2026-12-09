@@ -1,5 +1,10 @@
 # Catatan Perubahan
 
+## 0.3
+- Kunci API sendiri (BYOK) di Pengaturan untuk Google Gemini, OpenAI, Anthropic Claude, Groq, dan OpenRouter: simpan, ganti, hapus, atur model bawaan, dan uji koneksi per penyedia.
+- Kunci disimpan terenkripsi (AES-GCM, kunci enkripsi di Android Keystore) dan tidak ikut cadangan.
+- Lapisan jaringan dengan respons streaming untuk semua penyedia, pembatalan yang memutus sambungan, dan pesan kesalahan berbahasa Indonesia (kunci ditolak, model tidak ada, kuota habis, koneksi terputus).
+
 ## 0.2
 - Database lokal (Room): agen AI (model, peran, parameter), ruang diskusi, anggota agen per diskusi, pesan dengan status streaming, lampiran, dan aset buatan AI.
 - Repositori untuk agen dan diskusi; pesan yang tertinggal berstatus streaming saat aplikasi tertutup paksa dapat ditandai gagal.

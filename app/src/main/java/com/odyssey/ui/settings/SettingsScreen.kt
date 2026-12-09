@@ -59,10 +59,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             PanelPembaruan()
-            Text(
-                "Pengaturan model dan API key segera hadir",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            PanelProviders()
         }
     }
 }

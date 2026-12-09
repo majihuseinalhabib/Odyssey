@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Nomor build otomatis dari GitHub Actions (dikirim lewat -PbuildNumber).
         versionCode = project.findProperty("buildNumber")?.toString()?.toIntOrNull()?.plus(1000) ?: 3
-        versionName = "0.2"
+        versionName = "0.3"
         // Jalur rilis APK ini (stabil, beta, atau alpha). Diisi oleh GitHub Actions; dipakai aplikasi
         // sebagai pilihan awal jalur pembaruan.
         val saluranBuild = project.findProperty("saluranBuild")?.toString() ?: "stabil"
@@ -105,6 +105,8 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+
+    implementation(libs.okhttp)
 
     implementation(libs.kotlinx.coroutines.android)
 
