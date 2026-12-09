@@ -2,6 +2,17 @@
 
 Aplikasi Android ruang kerja kolaborasi multi-AI (multi-agent workspace).
 
+**Situs:** https://majihuseinalhabib.github.io/Odyssey/ | **Unduh APK:** [halaman Releases](https://github.com/majihuseinalhabib/Odyssey/releases) (Stabil, Beta, atau Alpha; setiap build tersimpan permanen) atau langsung [rilis Beta terbaru](https://github.com/majihuseinalhabib/Odyssey/releases/tag/beta-terbaru)
+
+## Indeks
+
+| Halaman | Isi |
+|---|---|
+| [Beranda](https://majihuseinalhabib.github.io/Odyssey/) | Pengenalan dan cara memasang |
+| [Catatan Perubahan](https://majihuseinalhabib.github.io/Odyssey/changelog.html) ([CHANGELOG.md](CHANGELOG.md)) | Perubahan setiap versi; daftar build ada di [Releases](https://github.com/majihuseinalhabib/Odyssey/releases) |
+| [Kebijakan Privasi](https://majihuseinalhabib.github.io/Odyssey/privacy.html) | Data apa yang disimpan dan ke mana data dikirim |
+| [Ketentuan Layanan](https://majihuseinalhabib.github.io/Odyssey/terms.html) | Syarat penggunaan |
+
 ## Pilar utama
 1. Diskusi multi-AI (mention model, system prompt per agen)
 2. Input multimodal (gambar, PDF/teks, kode, suara)
@@ -18,6 +29,7 @@ app/src/main/java/com/odyssey
 ├─ OdysseyApp.kt, MainActivity.kt
 ├─ domain/model   (model data inti)
 ├─ engine         (antarmuka LlmProvider)
+├─ update         (pembaruan aplikasi dari GitHub Releases)
 └─ ui             (theme, navigation, workspace, settings)
 ```
 Folder `data/` dan `core/` ditambahkan saat dibutuhkan (Tahap 2 dan 3).
@@ -32,7 +44,22 @@ Folder `data/` dan `core/` ditambahkan saat dibutuhkan (Tahap 2 dan 3).
 7. Pengaturan parameter model
 8. Kreasi, sandbox, ekspor
 9. AI lokal on-device
-10. Poles dan rilis
+10. Poles dan rilis (aktifkan R8)
 
-## Menjalankan
+## Build dan rilis otomatis
+
+Dibuild oleh GitHub Actions (`.github/workflows/build.yml`) dan diterbitkan sebagai rilis. Push ke `main` menghasilkan Beta, push ke cabang lain menghasilkan Alpha (eksperimental), dan Stabil lewat Run workflow dengan opsi stabil. Setiap build menjadi rilis arsip permanen `v<versi>-<jalur>.<nomor>`, ditambah penunjuk `alpha-terbaru`, `beta-terbaru`, `stabil-terbaru` yang dipakai pembaruan di aplikasi. Catatan rilis disusun otomatis dari riwayat commit dan `CHANGELOG.md`. Halaman web ada di folder `docs/` dan diterbitkan lewat GitHub Pages.
+
+### Penandatanganan
+Kunci rilis tidak disimpan di repositori. Isi di Settings, Secrets and variables, Actions:
+- `KUNCI_BASE64`: berkas keystore (.jks) yang di-encode base64
+- `KUNCI_SANDI`: sandi keystore (dan kunci)
+- `KUNCI_ALIAS` (opsional): alias kunci, bawaannya `odyssey`
+
+Bila belum diisi, build tetap berjalan dengan kunci debug, tetapi APK-nya tidak bisa menimpa APK yang ditandatangani kunci rilis. Aktifkan GitHub Pages di Settings, Pages, Source: GitHub Actions.
+
+## Versi
+Versi ada di `app/build.gradle.kts` (`versionName`); nomor build naik otomatis. Setiap perubahan dicatat di [CHANGELOG.md](CHANGELOG.md), dan judul versinya harus sama dengan `versionName` supaya masuk ke catatan rilis.
+
+## Menjalankan lokal
 Buka folder ini di Android Studio (Ladybug atau lebih baru, JDK 17), tunggu Gradle sync, lalu jalankan modul `app`.

@@ -14,8 +14,13 @@ android {
         applicationId = "com.odyssey"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Nomor build otomatis dari GitHub Actions (dikirim lewat -PbuildNumber).
+        versionCode = project.findProperty("buildNumber")?.toString()?.toIntOrNull()?.plus(1000) ?: 3
+        versionName = "0.1"
+        // Jalur rilis APK ini (stabil, beta, atau alpha). Diisi oleh GitHub Actions; dipakai aplikasi
+        // sebagai pilihan awal jalur pembaruan.
+        val saluranBuild = project.findProperty("saluranBuild")?.toString() ?: "stabil"
+        buildConfigField("String", "SALURAN_BUILD", "\"$saluranBuild\"")
 
         // Target HP kelas menengah: cukup arm64, APK lebih kecil.
         ndk {
@@ -23,10 +28,31 @@ android {
         }
     }
 
+    // Kunci rilis TIDAK disimpan di repositori. GitHub Actions memasangnya dari Secrets
+    // (KUNCI_BASE64, KUNCI_SANDI, opsional KUNCI_ALIAS) lewat variabel lingkungan di bawah.
+    signingConfigs {
+        create("rilis") {
+            val berkas = System.getenv("KUNCI_FILE")?.takeIf { it.isNotBlank() }
+            if (berkas != null) {
+                val sandi = System.getenv("KUNCI_SANDI")
+                storeFile = file(berkas)
+                storePassword = sandi
+                keyAlias = System.getenv("KUNCI_ALIAS")?.takeIf { it.isNotBlank() } ?: "odyssey"
+                keyPassword = sandi
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Tanpa kunci rilis (misalnya build lokal), APK memakai kunci debug agar tetap bisa dipasang.
+            signingConfig = if (System.getenv("KUNCI_FILE").isNullOrBlank()) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.getByName("rilis")
+            }
+            // R8 baru diaktifkan di Tahap 10 setelah semua fitur selesai dan diuji.
+            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -45,6 +71,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
