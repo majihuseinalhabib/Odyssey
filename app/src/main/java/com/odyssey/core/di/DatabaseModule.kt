@@ -2,6 +2,7 @@ package com.odyssey.core.di
 
 import android.content.Context
 import androidx.room.Room
+import com.odyssey.data.local.MIGRATION_1_2
 import com.odyssey.data.local.OdysseyDatabase
 import com.odyssey.data.local.dao.AgentDao
 import com.odyssey.data.local.dao.AssetDao
@@ -21,7 +22,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): OdysseyDatabase =
-        Room.databaseBuilder(context, OdysseyDatabase::class.java, "odyssey.db").build()
+        Room.databaseBuilder(context, OdysseyDatabase::class.java, "odyssey.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideAgentDao(db: OdysseyDatabase): AgentDao = db.agentDao()

@@ -35,6 +35,21 @@ class DiscussionRepository @Inject constructor(
 ) {
     fun observeDiscussions(): Flow<List<DiscussionEntity>> = discussionDao.observeAll()
 
+    fun observeDiscussion(id: String): Flow<DiscussionEntity?> = discussionDao.observeById(id)
+
+    /** Seluruh pesan diskusi saat ini (sekali baca), untuk menyusun riwayat yang dikirim ke AI. */
+    suspend fun history(discussionId: String): List<MessageWithAttachments> =
+        messageDao.getByDiscussion(discussionId)
+
+    /** Judul bawaan diganti dengan awal pesan pertama pengguna. */
+    suspend fun autoTitle(discussionId: String, firstMessage: String) {
+        val current = discussionDao.getById(discussionId) ?: return
+        if (current.title == DEFAULT_TITLE) {
+            val title = firstMessage.trim().replace(Regex("\\s+"), " ").take(40)
+            if (title.isNotEmpty()) discussionDao.rename(discussionId, title)
+        }
+    }
+
     fun observeMessages(discussionId: String): Flow<List<MessageWithAttachments>> =
         messageDao.observeByDiscussion(discussionId)
 
@@ -124,16 +139,24 @@ class DiscussionRepository @Inject constructor(
     suspend fun updateMessage(
         messageId: String,
         content: String,
-        status: MessageStatus = MessageStatus.DONE
-    ) = messageDao.update(messageId, content, status)
+        status: MessageStatus = MessageStatus.DONE,
+        error: String? = null
+    ) = messageDao.update(messageId, content, status, error)
 
     /** Panggil sekali saat aplikasi dibuka: pesan yang tertinggal STREAMING ditandai gagal. */
-    suspend fun recoverInterrupted() =
-        messageDao.replaceStatus(MessageStatus.STREAMING, MessageStatus.FAILED)
+    suspend fun recoverInterrupted() = messageDao.replaceStatus(
+        MessageStatus.STREAMING,
+        MessageStatus.FAILED,
+        "Terputus karena aplikasi ditutup saat AI menjawab."
+    )
 
     suspend fun deleteMessage(messageId: String) = messageDao.delete(messageId)
 
     suspend fun delete(discussionId: String) = discussionDao.delete(discussionId)
 
     private fun newId(): String = UUID.randomUUID().toString()
+
+    companion object {
+        const val DEFAULT_TITLE = "Diskusi baru"
+    }
 }

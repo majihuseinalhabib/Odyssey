@@ -1,5 +1,12 @@
 # Catatan Perubahan
 
+## 0.4
+- Chat dengan satu AI: jawaban mengalir kata demi kata, tombol berhenti saat AI menulis, dan jawaban sebagian tetap tersimpan bila dihentikan.
+- Layar Agen: buat, ubah, dan hapus agen (nama, penyedia, model, dan peran/system prompt). Agen yang kuncinya belum diisi diberi tanda.
+- Daftar diskusi di layar utama: diskusi baru dengan memilih agen, judul otomatis dari pesan pertama, waktu terakhir, dan hapus diskusi.
+- Jawaban yang gagal menampilkan penyebabnya dengan tombol Coba lagi; jawaban yang terputus karena aplikasi ditutup paksa ditandai gagal.
+- Database naik ke versi 2 (kolom keterangan kesalahan) dengan migrasi, data lama tetap aman.
+
 ## 0.3
 - Kunci API sendiri (BYOK) di Pengaturan untuk Google Gemini, OpenAI, Anthropic Claude, Groq, dan OpenRouter: simpan, ganti, hapus, atur model bawaan, dan uji koneksi per penyedia.
 - Kunci disimpan terenkripsi (AES-GCM, kunci enkripsi di Android Keystore) dan tidak ikut cadangan.

@@ -2,6 +2,8 @@ package com.odyssey.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.odyssey.data.local.dao.AgentDao
 import com.odyssey.data.local.dao.AssetDao
 import com.odyssey.data.local.dao.DiscussionDao
@@ -26,7 +28,7 @@ import com.odyssey.data.local.entity.MessageEntity
         AttachmentEntity::class,
         GeneratedAssetEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class OdysseyDatabase : RoomDatabase() {
@@ -34,4 +36,11 @@ abstract class OdysseyDatabase : RoomDatabase() {
     abstract fun discussionDao(): DiscussionDao
     abstract fun messageDao(): MessageDao
     abstract fun assetDao(): AssetDao
+}
+
+/** Versi 2: pesan menyimpan keterangan kesalahan bila gagal. Data lama tetap utuh. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE messages ADD COLUMN error TEXT")
+    }
 }

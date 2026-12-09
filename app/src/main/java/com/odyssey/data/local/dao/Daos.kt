@@ -39,6 +39,9 @@ interface DiscussionDao {
     @Query("SELECT * FROM discussions WHERE id = :id")
     suspend fun getById(id: String): DiscussionEntity?
 
+    @Query("SELECT * FROM discussions WHERE id = :id")
+    fun observeById(id: String): Flow<DiscussionEntity?>
+
     @Upsert
     suspend fun upsert(discussion: DiscussionEntity)
 
@@ -71,18 +74,22 @@ interface MessageDao {
     @Query("SELECT * FROM messages WHERE discussionId = :discussionId ORDER BY createdAt, id")
     fun observeByDiscussion(discussionId: String): Flow<List<MessageWithAttachments>>
 
+    @Transaction
+    @Query("SELECT * FROM messages WHERE discussionId = :discussionId ORDER BY createdAt, id")
+    suspend fun getByDiscussion(discussionId: String): List<MessageWithAttachments>
+
     @Insert
     suspend fun insert(message: MessageEntity)
 
     @Insert
     suspend fun insertAttachments(items: List<AttachmentEntity>)
 
-    @Query("UPDATE messages SET content = :content, status = :status WHERE id = :id")
-    suspend fun update(id: String, content: String, status: MessageStatus)
+    @Query("UPDATE messages SET content = :content, status = :status, error = :error WHERE id = :id")
+    suspend fun update(id: String, content: String, status: MessageStatus, error: String?)
 
     // Dipakai saat aplikasi dibuka: pesan yang tertinggal STREAMING (aplikasi tertutup paksa) ditandai gagal.
-    @Query("UPDATE messages SET status = :to WHERE status = :from")
-    suspend fun replaceStatus(from: MessageStatus, to: MessageStatus)
+    @Query("UPDATE messages SET status = :to, error = :error WHERE status = :from")
+    suspend fun replaceStatus(from: MessageStatus, to: MessageStatus, error: String?)
 
     @Query("DELETE FROM messages WHERE id = :id")
     suspend fun delete(id: String)

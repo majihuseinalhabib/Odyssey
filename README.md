@@ -32,14 +32,14 @@ app/src/main/java/com/odyssey
 ├─ domain/model   (model data inti)
 ├─ engine         (antarmuka LlmProvider)
 ├─ update         (pembaruan aplikasi dari GitHub Releases)
-└─ ui             (theme, navigation, workspace, settings)
+└─ ui             (theme, navigation, workspace, chat, agents, settings)
 ```
 
 ## Roadmap
 1. Fondasi proyek dan arsitektur (selesai)
 2. Database lokal (Room) (selesai)
 3. Lapisan jaringan dan BYOK (selesai)
-4. Chat satu AI dengan streaming
+4. Chat satu AI dengan streaming (selesai)
 5. Multi-agen
 6. Multimodal
 7. Pengaturan parameter model

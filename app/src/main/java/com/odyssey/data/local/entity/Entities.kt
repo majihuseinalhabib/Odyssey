@@ -86,7 +86,9 @@ data class MessageEntity(
     val agentId: String? = null,
     val content: String,
     val status: MessageStatus = MessageStatus.DONE,
-    val createdAt: Long
+    val createdAt: Long,
+    /** Pesan kesalahan bila status FAILED. */
+    val error: String? = null
 )
 
 /** Berkas yang dilampirkan pengguna pada sebuah pesan. */
