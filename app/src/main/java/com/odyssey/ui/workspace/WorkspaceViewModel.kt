@@ -31,9 +31,9 @@ class WorkspaceViewModel @Inject constructor(
         viewModelScope.launch { repo.recoverInterrupted() }
     }
 
-    fun create(agentId: String, onCreated: (String) -> Unit) {
+    fun create(agentIds: List<String>, onCreated: (String) -> Unit) {
         viewModelScope.launch {
-            onCreated(repo.create(DiscussionRepository.DEFAULT_TITLE, listOf(agentId)))
+            onCreated(repo.create(DiscussionRepository.DEFAULT_TITLE, agentIds))
         }
     }
 

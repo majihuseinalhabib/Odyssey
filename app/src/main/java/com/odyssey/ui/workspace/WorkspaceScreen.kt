@@ -2,6 +2,8 @@ package com.odyssey.ui.workspace
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -141,9 +144,9 @@ fun WorkspaceScreen(
                 dialogBaru = false
                 onOpenAgents()
             },
-            onMulai = { agentId ->
+            onMulai = { ids ->
                 dialogBaru = false
-                vm.create(agentId, onOpenChat)
+                vm.create(ids, onOpenChat)
             }
         )
     }
@@ -166,9 +169,9 @@ private fun DialogDiskusiBaru(
     agents: List<Pair<String, String>>,
     onDismiss: () -> Unit,
     onOpenAgents: () -> Unit,
-    onMulai: (String) -> Unit
+    onMulai: (List<String>) -> Unit
 ) {
-    var pilihan by remember { mutableStateOf(agents.firstOrNull()?.first) }
+    var terpilih by remember { mutableStateOf(setOfNotNull(agents.firstOrNull()?.first)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -177,16 +180,23 @@ private fun DialogDiskusiBaru(
             if (agents.isEmpty()) {
                 Text("Belum ada agen. Buat agen dulu: pilih penyedia, model, dan perannya.")
             } else {
-                Column {
-                    Text("Pilih agen:", style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "Pilih satu agen, atau beberapa agen untuk berdiskusi bersama:",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     agents.forEach { (id, label) ->
+                        val aktif = id in terpilih
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { pilihan = id },
+                                .clickable { terpilih = if (aktif) terpilih - id else terpilih + id },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(selected = pilihan == id, onClick = { pilihan = id })
+                            Checkbox(
+                                checked = aktif,
+                                onCheckedChange = { terpilih = if (aktif) terpilih - id else terpilih + id }
+                            )
                             Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -197,7 +207,10 @@ private fun DialogDiskusiBaru(
             if (agents.isEmpty()) {
                 TextButton(onClick = onOpenAgents) { Text("Buat agen") }
             } else {
-                TextButton(onClick = { pilihan?.let(onMulai) }, enabled = pilihan != null) { Text("Mulai") }
+                TextButton(
+                    onClick = { onMulai(agents.map { it.first }.filter { it in terpilih }) },
+                    enabled = terpilih.isNotEmpty()
+                ) { Text("Mulai") }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }

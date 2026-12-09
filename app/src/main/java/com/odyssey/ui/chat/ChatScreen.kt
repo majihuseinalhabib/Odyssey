@@ -1,5 +1,7 @@
 package com.odyssey.ui.chat
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +19,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -40,15 +49,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.odyssey.data.local.entity.AgentEntity
 import com.odyssey.data.local.entity.MessageWithAttachments
 import com.odyssey.domain.model.AuthorType
 import com.odyssey.domain.model.MessageStatus
@@ -59,10 +71,12 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
     val title by vm.title.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val agents by vm.agents.collectAsStateWithLifecycle()
+    val semuaAgen by vm.allAgents.collectAsStateWithLifecycle()
     val generating by vm.generating.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
+    var dialogPeserta by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val agent = agents.firstOrNull()
+    val grup = agents.size > 1
 
     // Daftar dibalik (pesan terbaru di indeks 0, di dasar layar) sehingga jawaban yang tumbuh
     // tetap menempel di bawah tanpa perlu menggulir manual.
@@ -80,9 +94,14 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (agent != null) {
+                        val anak = when {
+                            agents.isEmpty() -> null
+                            grup -> agents.joinToString(", ") { it.name }
+                            else -> "${agents[0].name} · ${agents[0].modelId}"
+                        }
+                        if (anak != null) {
                             Text(
-                                "${agent.name} · ${agent.modelId}",
+                                anak,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -94,6 +113,11 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
                     }
+                },
+                actions = {
+                    IconButton(onClick = { dialogPeserta = true }, enabled = !generating) {
+                        Icon(Icons.Filled.Group, contentDescription = "Peserta diskusi")
+                    }
                 }
             )
         },
@@ -101,13 +125,19 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
             BarisInput(
                 input = input,
                 onInput = { input = it },
+                agents = agents,
                 generating = generating,
-                enabled = agent != null,
+                adaPesan = messages.isNotEmpty(),
+                onMention = { tag ->
+                    val jeda = if (input.isEmpty() || input.endsWith(" ") || input.endsWith("\n")) "" else " "
+                    input = "$input$jeda$tag "
+                },
                 onSend = {
                     vm.send(input)
                     input = ""
                 },
-                onStop = vm::stop
+                onStop = vm::stop,
+                onRonde = vm::nextRound
             )
         }
     ) { padding ->
@@ -120,8 +150,14 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (agent != null) "Mulai dengan menulis pesan di bawah."
-                    else "Agen untuk diskusi ini sudah dihapus. Buat diskusi baru dengan agen lain.",
+                    when {
+                        agents.isEmpty() ->
+                            "Tidak ada agen di diskusi ini. Ketuk ikon peserta di atas untuk menambahkan."
+                        grup ->
+                            "Tulis pesan: semua agen menjawab bergantian. " +
+                                "Ketik @Nama untuk memanggil agen tertentu, atau @semua."
+                        else -> "Mulai dengan menulis pesan di bawah."
+                    },
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -137,9 +173,12 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(terbalik, key = { _, item -> item.message.id }) { index, item ->
+                    val pemilik = semuaAgen.firstOrNull { it.id == item.message.agentId }
+                    val urutan = if (pemilik == null) 0 else semuaAgen.indexOf(pemilik)
                     Gelembung(
                         item = item,
-                        namaAgen = agents.firstOrNull { it.id == item.message.agentId }?.name ?: "Agen",
+                        namaAgen = pemilik?.name ?: "Agen (dihapus)",
+                        warnaAgen = warnaAgen(urutan),
                         bisaCobaLagi = index == 0 && !generating,
                         onRetry = { vm.retry(item.message.id) },
                         onDelete = { vm.deleteMessage(item.message.id) }
@@ -148,43 +187,96 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
             }
         }
     }
+
+    if (dialogPeserta) {
+        DialogPeserta(
+            semua = semuaAgen,
+            terpilihAwal = agents.map { it.id }.toSet(),
+            onDismiss = { dialogPeserta = false },
+            onSimpan = {
+                vm.setParticipants(it)
+                dialogPeserta = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun warnaAgen(index: Int): Color = when (index % 3) {
+    0 -> MaterialTheme.colorScheme.surfaceVariant
+    1 -> MaterialTheme.colorScheme.secondaryContainer
+    else -> MaterialTheme.colorScheme.tertiaryContainer
 }
 
 @Composable
 private fun BarisInput(
     input: String,
     onInput: (String) -> Unit,
+    agents: List<AgentEntity>,
     generating: Boolean,
-    enabled: Boolean,
+    adaPesan: Boolean,
+    onMention: (String) -> Unit,
     onSend: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onRonde: () -> Unit
 ) {
+    val enabled = agents.isNotEmpty()
     Surface(tonalElevation = 3.dp) {
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(8.dp),
-            verticalAlignment = Alignment.Bottom
         ) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = onInput,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-                placeholder = { Text(if (enabled) "Tulis pesan..." else "Agen tidak tersedia") },
-                maxLines = 6,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            )
-            Spacer(Modifier.width(8.dp))
-            if (generating) {
-                FilledIconButton(onClick = onStop) {
-                    Icon(Icons.Filled.Stop, contentDescription = "Berhenti")
+            if (agents.size > 1) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    agents.forEach { a ->
+                        AssistChip(
+                            onClick = { onMention("@${a.name}") },
+                            label = { Text("@${a.name}") },
+                            enabled = !generating
+                        )
+                    }
+                    AssistChip(
+                        onClick = { onMention("@semua") },
+                        label = { Text("@semua") },
+                        enabled = !generating
+                    )
+                    AssistChip(
+                        onClick = onRonde,
+                        label = { Text("Ronde lagi") },
+                        enabled = !generating && adaPesan,
+                        leadingIcon = {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
                 }
-            } else {
-                FilledIconButton(onClick = onSend, enabled = enabled && input.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim")
+            }
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Bottom) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = onInput,
+                    modifier = Modifier.weight(1f),
+                    enabled = enabled,
+                    placeholder = { Text(if (enabled) "Tulis pesan..." else "Agen tidak tersedia") },
+                    maxLines = 6,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+                )
+                Spacer(Modifier.width(8.dp))
+                if (generating) {
+                    FilledIconButton(onClick = onStop) {
+                        Icon(Icons.Filled.Stop, contentDescription = "Berhenti")
+                    }
+                } else {
+                    FilledIconButton(onClick = onSend, enabled = enabled && input.isNotBlank()) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim")
+                    }
                 }
             }
         }
@@ -195,6 +287,7 @@ private fun BarisInput(
 private fun Gelembung(
     item: MessageWithAttachments,
     namaAgen: String,
+    warnaAgen: Color,
     bisaCobaLagi: Boolean,
     onRetry: () -> Unit,
     onDelete: () -> Unit
@@ -208,8 +301,7 @@ private fun Gelembung(
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = if (dariPengguna) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
+            color = if (dariPengguna) MaterialTheme.colorScheme.primaryContainer else warnaAgen,
             modifier = Modifier.widthIn(max = 320.dp)
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -240,4 +332,53 @@ private fun Gelembung(
             }
         }
     }
+}
+
+@Composable
+private fun DialogPeserta(
+    semua: List<AgentEntity>,
+    terpilihAwal: Set<String>,
+    onDismiss: () -> Unit,
+    onSimpan: (List<String>) -> Unit
+) {
+    var terpilih by remember { mutableStateOf(terpilihAwal) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Peserta diskusi") },
+        text = {
+            if (semua.isEmpty()) {
+                Text("Belum ada agen. Buat agen di layar Agen.")
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "Pilih agen yang ikut berdiskusi. Pesan lama tetap tersimpan.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    semua.forEach { a ->
+                        val aktif = a.id in terpilih
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { terpilih = if (aktif) terpilih - a.id else terpilih + a.id },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = aktif,
+                                onCheckedChange = { terpilih = if (aktif) terpilih - a.id else terpilih + a.id }
+                            )
+                            Text("${a.name} · ${a.modelId}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSimpan(semua.map { it.id }.filter { it in terpilih }) },
+                enabled = terpilih.isNotEmpty()
+            ) { Text("Simpan") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
 }

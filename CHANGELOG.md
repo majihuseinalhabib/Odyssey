@@ -1,5 +1,12 @@
 # Catatan Perubahan
 
+## 0.5
+- Diskusi multi-AI: pilih beberapa agen saat membuat diskusi, dan ubah pesertanya kapan saja lewat ikon peserta di layar chat.
+- Panggil agen tertentu dengan @Nama (atau @semua). Tanpa sebutan, semua peserta menjawab bergantian dan masing-masing membaca jawaban agen sebelumnya. Chip @Nama di atas kolom pesan mempermudah pengetikan.
+- Tombol Ronde lagi: semua agen menjawab lagi tanpa pesan baru, supaya mereka bisa saling menanggapi, bertukar pikiran, atau berdebat.
+- Peran (system prompt) tiap agen berlaku sendiri-sendiri; setiap agen diberi tahu siapa peserta lain agar tidak tertukar. Gelembung tiap agen berbeda warna.
+- Jawaban yang gagal hanya mengulang agen yang bersangkutan, tanpa mengganggu jawaban agen lain.
+
 ## 0.4
 - Chat dengan satu AI: jawaban mengalir kata demi kata, tombol berhenti saat AI menulis, dan jawaban sebagian tetap tersimpan bila dihentikan.
 - Layar Agen: buat, ubah, dan hapus agen (nama, penyedia, model, dan peran/system prompt). Agen yang kuncinya belum diisi diberi tanda.
