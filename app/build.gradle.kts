@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Nomor build otomatis dari GitHub Actions (dikirim lewat -PbuildNumber).
         versionCode = project.findProperty("buildNumber")?.toString()?.toIntOrNull()?.plus(1000) ?: 3
-        versionName = "0.1"
+        versionName = "0.2"
         // Jalur rilis APK ini (stabil, beta, atau alpha). Diisi oleh GitHub Actions; dipakai aplikasi
         // sebagai pilihan awal jalur pembaruan.
         val saluranBuild = project.findProperty("saluranBuild")?.toString() ?: "stabil"
@@ -79,6 +79,11 @@ android {
     }
 }
 
+// Skema database diekspor supaya perubahan struktur bisa ditinjau dan diuji migrasinya.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -96,6 +101,10 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
+
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
     implementation(libs.kotlinx.coroutines.android)
 
