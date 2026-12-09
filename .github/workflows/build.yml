@@ -56,6 +56,27 @@ jobs:
             echo "berkas=$RUNNER_TEMP/rilis.jks" >> "$GITHUB_OUTPUT"
           fi
 
+      # Memeriksa kunci sebelum build panjang dimulai, supaya kesalahan tempel secret langsung terlihat.
+      - name: Periksa kunci rilis
+        if: steps.kunci.outputs.berkas != ''
+        env:
+          KUNCI_BASE64: ${{ secrets.KUNCI_BASE64 }}
+          KUNCI_SANDI: ${{ secrets.KUNCI_SANDI }}
+          KUNCI_ALIAS: ${{ secrets.KUNCI_ALIAS }}
+        run: |
+          BERKAS="${{ steps.kunci.outputs.berkas }}"
+          ALIAS="${KUNCI_ALIAS:-odyssey}"
+          echo "Panjang KUNCI_BASE64: ${#KUNCI_BASE64} karakter"
+          echo "Ukuran berkas hasil decode: $(wc -c < "$BERKAS") byte"
+          echo "Empat byte pertama (keystore yang benar diawali 3082): $(head -c 4 "$BERKAS" | od -An -tx1 | tr -d ' \n')"
+          echo "Panjang KUNCI_SANDI: ${#KUNCI_SANDI} karakter"
+          if ! keytool -list -keystore "$BERKAS" -storepass "$KUNCI_SANDI" -alias "$ALIAS" > "$RUNNER_TEMP/keytool.out" 2>&1; then
+            cat "$RUNNER_TEMP/keytool.out"
+            echo "::error::Kunci rilis tidak bisa dibaca. Periksa secret KUNCI_BASE64 (tempel ulang seluruh isi berkasnya), KUNCI_SANDI, dan KUNCI_ALIAS (kosongkan bila memakai alias odyssey)."
+            exit 1
+          fi
+          echo "Kunci rilis valid (alias $ALIAS)."
+
       - name: Tentukan jalur rilis
         id: jalur
         run: |
