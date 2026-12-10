@@ -104,7 +104,32 @@ class CloudLlmProvider(
 
     // ---------- Permintaan ----------
 
-    private fun buildHttpRequest(req: ChatRequest): Request {
+    /** Model Groq yang bisa membaca gambar; model teks Groq menolak pesan berisi gambar. */
+    private fun canSend(a: ChatAttachment, model: String): Boolean = when {
+        a.kind == AttachmentKind.IMAGE ->
+            info.id != ProviderId.GROQ ||
+                Regex("vision|llama-4|scout|maverick", RegexOption.IGNORE_CASE).containsMatchIn(model)
+        else -> supported(a)
+    }
+
+    /** Lampiran yang tidak bisa dikirim ke model ini dipindah menjadi catatan di teks pesan. */
+    private fun prepare(req: ChatRequest): ChatRequest = req.copy(
+        messages = req.messages.map { m ->
+            val (ok, no) = m.attachments.partition { canSend(it, req.model) }
+            if (no.isEmpty()) m else {
+                val notes = no.joinToString("\n") {
+                    "[Lampiran \"${it.name}\" tidak dikirim karena model ${req.model} di ${info.name} belum mendukung ${label(it)}.]"
+                }
+                m.copy(
+                    content = listOf(m.content, notes).filter { t -> t.isNotBlank() }.joinToString("\n\n"),
+                    attachments = ok
+                )
+            }
+        }
+    )
+
+    private fun buildHttpRequest(original: ChatRequest): Request {
+        val req = prepare(original)
         val json = "application/json; charset=utf-8".toMediaType()
         val builder = Request.Builder().header("Accept", "text/event-stream")
         return when (info.style) {
