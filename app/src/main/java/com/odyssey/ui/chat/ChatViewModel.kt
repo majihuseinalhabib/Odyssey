@@ -327,7 +327,11 @@ class ChatViewModel @Inject constructor(
             val nama = ProviderCatalog.byId(agent.providerId)?.name ?: agent.providerId
             discussions.updateMessage(
                 messageId, "", MessageStatus.FAILED,
-                "Kunci API $nama belum diisi. Buka Pengaturan, isi kunci, lalu coba lagi."
+                if (agent.providerId == "local") {
+                    "Belum ada model di HP. Buka Pengaturan, bagian Model di HP, lalu unduh atau impor model."
+                } else {
+                    "Kunci API $nama belum diisi. Buka Pengaturan, isi kunci, lalu coba lagi."
+                }
             )
             return
         }

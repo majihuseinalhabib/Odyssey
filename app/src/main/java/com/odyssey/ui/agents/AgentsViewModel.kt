@@ -2,6 +2,8 @@ package com.odyssey.ui.agents
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.odyssey.data.files.LocalModel
+import com.odyssey.data.files.LocalModelStore
 import com.odyssey.data.local.entity.AgentEntity
 import com.odyssey.data.repository.AgentRepository
 import com.odyssey.data.repository.ProviderRepository
@@ -24,8 +26,11 @@ data class AgentUi(
 @HiltViewModel
 class AgentsViewModel @Inject constructor(
     private val repo: AgentRepository,
-    private val providers: ProviderRepository
+    private val providers: ProviderRepository,
+    localStore: LocalModelStore
 ) : ViewModel() {
+
+    val localModels: StateFlow<List<LocalModel>> = localStore.models
 
     val agents: StateFlow<List<AgentUi>?> = repo.observeAll()
         .map { list ->

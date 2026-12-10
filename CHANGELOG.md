@@ -1,5 +1,11 @@
 # Catatan Perubahan
 
+## 0.9
+- AI lokal di HP: jalankan model langsung di perangkat tanpa internet dan tanpa kunci API, memakai mesin LiteRT-LM milik Google (berkas .litertlm).
+- Pengaturan, bagian Model di HP: unduh Gemma 4 E2B dengan satu ketukan (unduhan bisa dilanjutkan bila terputus), unduh dari alamat lain, atau impor berkas dari HP. Model bisa dihapus untuk melepas ruang.
+- Penyedia baru "Di HP (lokal)" di editor agen dengan pilihan model terpasang. Suhu dan Top-P berlaku; batas panjang jawaban dan lampiran gambar, PDF, dan suara belum didukung model lokal, sehingga AI diberi catatan.
+- Model dimuat ke RAM saat jawaban pertama dan dilepas otomatis setelah 5 menit tidak dipakai.
+
 ## 0.8
 - Jawaban AI kini tampil rapi dengan Markdown: judul, tebal, miring, coret, daftar, kutipan, garis pemisah, tabel, dan teks kode.
 - Blok kode punya tombol Salin dan Simpan (ke berkas dengan ekstensi sesuai bahasa). Blok HTML dan SVG punya tombol Pratinjau.

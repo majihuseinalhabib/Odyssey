@@ -62,6 +62,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             PanelPembaruan()
             PanelProviders()
+            PanelModelLokal()
         }
     }
 }

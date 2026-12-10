@@ -1,6 +1,7 @@
 package com.odyssey.data.repository
 
 import android.content.Context
+import com.odyssey.data.files.LocalModelStore
 import com.odyssey.data.remote.CloudLlmProvider
 import com.odyssey.data.secure.ApiKeyStore
 import com.odyssey.domain.model.ChatChunk
@@ -8,8 +9,10 @@ import com.odyssey.domain.model.ChatMessage
 import com.odyssey.domain.model.ChatRequest
 import com.odyssey.domain.model.GenerationParams
 import com.odyssey.domain.model.ProviderCatalog
+import com.odyssey.domain.model.ProviderId
 import com.odyssey.domain.model.Role
 import com.odyssey.engine.LlmProvider
+import com.odyssey.engine.LocalLlmProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,17 +31,22 @@ sealed interface ProviderTestResult {
 class ProviderRepository @Inject constructor(
     @ApplicationContext context: Context,
     private val keys: ApiKeyStore,
-    private val client: OkHttpClient
+    private val client: OkHttpClient,
+    private val localModels: LocalModelStore,
+    private val localProvider: LocalLlmProvider
 ) {
     private val prefs = context.getSharedPreferences("odyssey_provider", Context.MODE_PRIVATE)
 
-    fun hasKey(providerId: String): Boolean = keys.has(providerId)
+    /** Untuk penyedia lokal, "kunci" berarti sudah ada model di HP. */
+    fun hasKey(providerId: String): Boolean =
+        if (providerId == ProviderId.LOCAL) localModels.hasModels() else keys.has(providerId)
 
     fun saveKey(providerId: String, key: String) = keys.put(providerId, key.trim())
 
     fun deleteKey(providerId: String) = keys.remove(providerId)
 
     fun model(providerId: String): String =
+        if (providerId == ProviderId.LOCAL) localModels.models.value.firstOrNull()?.name.orEmpty() else
         prefs.getString("model_$providerId", null)?.takeIf { it.isNotBlank() }
             ?: ProviderCatalog.byId(providerId)?.defaultModel.orEmpty()
 
@@ -48,6 +56,7 @@ class ProviderRepository @Inject constructor(
 
     /** Null bila penyedia tidak dikenal atau kunci belum diisi. */
     fun provider(providerId: String): LlmProvider? {
+        if (providerId == ProviderId.LOCAL) return if (localModels.hasModels()) localProvider else null
         val info = ProviderCatalog.byId(providerId) ?: return null
         val key = keys.get(providerId) ?: return null
         return CloudLlmProvider(info, key, client)

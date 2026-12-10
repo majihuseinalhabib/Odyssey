@@ -66,5 +66,17 @@ object ProviderCatalog {
         )
     )
 
-    fun byId(id: String): ProviderInfo? = cloud.firstOrNull { it.id == id }
+    /** Model yang berjalan di HP sendiri; tanpa kunci API dan tanpa internet. */
+    val local = ProviderInfo(
+        id = ProviderId.LOCAL,
+        name = "Di HP (lokal)",
+        style = ApiStyle.OPENAI_COMPATIBLE,
+        baseUrl = "",
+        defaultModel = "",
+        keyUrl = ""
+    )
+
+    val all: List<ProviderInfo> = cloud + local
+
+    fun byId(id: String): ProviderInfo? = all.firstOrNull { it.id == id }
 }

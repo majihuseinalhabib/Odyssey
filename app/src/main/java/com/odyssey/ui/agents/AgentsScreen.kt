@@ -166,6 +166,7 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
     var model by remember { mutableStateOf(awal?.modelId ?: vm.defaultModel(providerId)) }
     var peran by remember { mutableStateOf(awal?.systemPrompt ?: "") }
     var menuTerbuka by remember { mutableStateOf(false) }
+    val modelLokal by vm.localModels.collectAsStateWithLifecycle()
     var suhu by remember { mutableStateOf(awal?.temperature ?: 0.7f) }
     var topP by remember { mutableStateOf(awal?.topP ?: 1.0f) }
     var maksToken by remember { mutableStateOf((awal?.maxTokens ?: 1024).toString()) }
@@ -195,7 +196,7 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
                         Text("Penyedia: ${ProviderCatalog.byId(providerId)?.name ?: providerId}")
                     }
                     DropdownMenu(expanded = menuTerbuka, onDismissRequest = { menuTerbuka = false }) {
-                        ProviderCatalog.cloud.forEach { p ->
+                        ProviderCatalog.all.forEach { p ->
                             DropdownMenuItem(
                                 text = { Text(p.name) },
                                 onClick = {
@@ -211,10 +212,35 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
                 OutlinedTextField(
                     value = model,
                     onValueChange = { model = it },
-                    label = { Text("Model") },
+                    label = { Text(if (providerId == "local") "Berkas model" else "Model") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (providerId == "local") {
+                    if (modelLokal.isEmpty()) {
+                        Text(
+                            "Belum ada model di HP. Unduh atau impor di Pengaturan, bagian Model di HP.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            modelLokal.forEach { m ->
+                                FilterChip(
+                                    selected = model == m.name,
+                                    onClick = { model = m.name },
+                                    label = { Text(m.name) }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Model lokal berjalan tanpa internet. Batas panjang jawaban dan lampiran gambar/PDF/suara belum dipakai.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 OutlinedTextField(
                     value = peran,
                     onValueChange = { peran = it },

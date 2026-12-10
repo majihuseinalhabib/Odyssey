@@ -44,7 +44,7 @@ app/src/main/java/com/odyssey
 6. Multimodal (selesai)
 7. Pengaturan parameter model (selesai)
 8. Kreasi, sandbox, ekspor (selesai)
-9. AI lokal on-device
+9. AI lokal on-device (selesai)
 10. Poles dan rilis (aktifkan R8)
 
 ## Build dan rilis otomatis
