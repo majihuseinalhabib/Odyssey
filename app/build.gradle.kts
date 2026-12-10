@@ -88,8 +88,8 @@ ksp {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    // Mesin AI di HP (Google LiteRT-LM). Versi terbaru yang tersedia di Google Maven.
-    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
+    // Mesin AI di HP (Google LiteRT-LM). Versi 0.19.1: yang terbaru dengan bytecode Java 21 (0.20+ butuh alat build lebih baru).
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
