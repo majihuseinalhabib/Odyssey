@@ -143,8 +143,10 @@ class AttachmentStorage @Inject constructor(
     private fun importImage(uri: Uri, name: String): StoredAttachment {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        // decodeStream dengan inJustDecodeBounds selalu mengembalikan null; yang dicek adalah streamnya.
+        val stream = resolver.openInputStream(uri)
             ?: throw AttachmentException("Tidak bisa membuka \"$name\".")
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             throw AttachmentException("\"$name\" bukan gambar yang valid.")
         }
