@@ -67,6 +67,8 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // LiteRT-LM dibangun dengan Kotlin yang lebih baru; izinkan membaca metadatanya.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
     }
 
     buildFeatures {
