@@ -6,11 +6,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import com.odyssey.domain.model.ApiStyle
+import com.odyssey.domain.model.GenerationParams
+import kotlin.math.roundToInt
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -107,6 +117,10 @@ fun AgentsScreen(onBack: () -> Unit, vm: AgentsViewModel = hiltViewModel()) {
                                     "${ui.providerName} · ${ui.agent.modelId}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
+                                Text(
+                                    "Suhu ${fmt(ui.agent.temperature)} · Top-P ${fmt(ui.agent.topP)} · Maks ${ui.agent.maxTokens} token",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                                 if (!ui.hasKey) {
                                     Text(
                                         "Kunci API belum diisi di Pengaturan",
@@ -152,6 +166,14 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
     var model by remember { mutableStateOf(awal?.modelId ?: vm.defaultModel(providerId)) }
     var peran by remember { mutableStateOf(awal?.systemPrompt ?: "") }
     var menuTerbuka by remember { mutableStateOf(false) }
+    var suhu by remember { mutableStateOf(awal?.temperature ?: 0.7f) }
+    var topP by remember { mutableStateOf(awal?.topP ?: 1.0f) }
+    var maksToken by remember { mutableStateOf((awal?.maxTokens ?: 1024).toString()) }
+
+    // Anthropic hanya menerima suhu 0 sampai 1 dan tidak memakai Top-P.
+    val anthropic = ProviderCatalog.byId(providerId)?.style == ApiStyle.ANTHROPIC
+    val suhuMaks = if (anthropic) 1f else 2f
+    val suhuEfektif = suhu.coerceAtMost(suhuMaks)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -179,6 +201,7 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
                                 onClick = {
                                     providerId = p.id
                                     model = vm.defaultModel(p.id)
+                                    suhu = suhu.coerceAtMost(if (p.style == ApiStyle.ANTHROPIC) 1f else 2f)
                                     menuTerbuka = false
                                 }
                             )
@@ -199,12 +222,69 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Spacer(Modifier.height(4.dp))
+                Text("Gaya menjawab", style = MaterialTheme.typography.titleSmall)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Presisi" to 0.2f, "Seimbang" to 0.7f, "Kreatif" to 1.1f).forEach { (label, nilai) ->
+                        val v = nilai.coerceAtMost(suhuMaks)
+                        FilterChip(
+                            selected = (suhuEfektif - v) in -0.001f..0.001f,
+                            onClick = { suhu = v },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Text("Suhu: ${fmt(suhuEfektif)}", style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = suhuEfektif,
+                    onValueChange = { suhu = (it * 20).roundToInt() / 20f },
+                    valueRange = 0f..suhuMaks,
+                    steps = (suhuMaks * 20).roundToInt() - 1
+                )
+                Text(
+                    "Rendah: jawaban konsisten dan faktual. Tinggi: lebih bervariasi dan kreatif, tetapi lebih mudah melantur." +
+                        if (anthropic) " Anthropic membatasi suhu sampai 1." else "",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (!anthropic) {
+                    Text("Top-P: ${fmt(topP)}", style = MaterialTheme.typography.labelLarge)
+                    Slider(
+                        value = topP,
+                        onValueChange = { topP = ((it * 20).roundToInt() / 20f).coerceAtLeast(0.05f) },
+                        valueRange = 0.05f..1f,
+                        steps = 18
+                    )
+                    Text(
+                        "Membatasi pilihan kata ke kelompok paling mungkin. 1,0 berarti tanpa batas; biasanya cukup atur suhu saja.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                OutlinedTextField(
+                    value = maksToken,
+                    onValueChange = { v -> maksToken = v.filter { it.isDigit() }.take(5) },
+                    label = { Text("Panjang jawaban maksimal (token)") },
+                    supportingText = { Text("Sekitar 1 token = 0,75 kata. Rentang 64 sampai 32000; model tertentu punya batas sendiri.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    vm.save(awal?.id, nama, providerId, model, peran)
+                    vm.save(
+                        awal?.id, nama, providerId, model, peran,
+                        GenerationParams(
+                            temperature = suhuEfektif,
+                            maxTokens = (maksToken.toIntOrNull() ?: 1024).coerceIn(64, 32_000),
+                            topP = if (anthropic) 1.0f else topP
+                        )
+                    )
                     onDismiss()
                 },
                 enabled = nama.isNotBlank() && model.isNotBlank()
@@ -213,3 +293,5 @@ private fun EditorAgen(awal: AgentEntity?, vm: AgentsViewModel, onDismiss: () ->
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
 }
+
+private fun fmt(v: Float): String = String.format(java.util.Locale("id", "ID"), "%.2f", v).trimEnd('0').trimEnd(',').ifEmpty { "0" }

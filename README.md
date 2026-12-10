@@ -42,7 +42,7 @@ app/src/main/java/com/odyssey
 4. Chat satu AI dengan streaming (selesai)
 5. Multi-agen (selesai)
 6. Multimodal (selesai)
-7. Pengaturan parameter model
+7. Pengaturan parameter model (selesai)
 8. Kreasi, sandbox, ekspor
 9. AI lokal on-device
 10. Poles dan rilis (aktifkan R8)

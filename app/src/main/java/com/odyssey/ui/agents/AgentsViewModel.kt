@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.odyssey.data.local.entity.AgentEntity
 import com.odyssey.data.repository.AgentRepository
 import com.odyssey.data.repository.ProviderRepository
+import com.odyssey.domain.model.GenerationParams
 import com.odyssey.domain.model.ProviderCatalog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -41,10 +42,17 @@ class AgentsViewModel @Inject constructor(
     fun defaultModel(providerId: String): String = providers.model(providerId)
 
     /** [id] null berarti agen baru. */
-    fun save(id: String?, name: String, providerId: String, model: String, systemPrompt: String) {
+    fun save(
+        id: String?,
+        name: String,
+        providerId: String,
+        model: String,
+        systemPrompt: String,
+        params: GenerationParams
+    ) {
         viewModelScope.launch {
             if (id == null) {
-                repo.create(name.trim(), providerId, model.trim(), systemPrompt.trim())
+                repo.create(name.trim(), providerId, model.trim(), systemPrompt.trim(), params)
             } else {
                 repo.get(id)?.let {
                     repo.save(
@@ -52,7 +60,10 @@ class AgentsViewModel @Inject constructor(
                             name = name.trim(),
                             providerId = providerId,
                             modelId = model.trim(),
-                            systemPrompt = systemPrompt.trim()
+                            systemPrompt = systemPrompt.trim(),
+                            temperature = params.temperature,
+                            maxTokens = params.maxTokens,
+                            topP = params.topP
                         )
                     )
                 }

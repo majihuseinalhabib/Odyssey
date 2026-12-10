@@ -1,5 +1,11 @@
 # Catatan Perubahan
 
+## 0.7
+- Parameter model per agen di editor agen: gaya menjawab (Presisi, Seimbang, Kreatif), penggeser Suhu dan Top-P, serta panjang jawaban maksimal, masing-masing dengan penjelasan singkat.
+- Batas disesuaikan penyedia: untuk Anthropic suhu dibatasi 0 sampai 1 dan Top-P disembunyikan karena tidak dipakai.
+- Daftar agen menampilkan ringkasan parameter tiap agen.
+- Perbaikan: gambar kini bisa dilampirkan (sebelumnya salah dibaca gagal), dan model teks Groq tidak lagi menolak pesan bergambar karena gambar hanya dikirim ke model yang mendukungnya.
+
 ## 0.6
 - Lampiran di chat: gambar (dikecilkan otomatis), PDF, berkas teks/kode, dan rekaman suara lewat tombol klip kertas. Teks dan kode dibaca langsung oleh semua model; gambar didukung semua penyedia, PDF oleh Gemini, OpenAI, Anthropic, dan OpenRouter, suara oleh Gemini.
 - Bila penyedia belum mendukung suatu lampiran, lampiran itu tidak dikirim dan AI diberi tahu lewat catatan, bukan gagal diam-diam.
