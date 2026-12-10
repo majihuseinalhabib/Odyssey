@@ -75,7 +75,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +109,20 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
     var input by rememberSaveable { mutableStateOf("") }
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var htmlPratinjau by remember { mutableStateOf<String?>(null) }
+    var simpanIsi by remember { mutableStateOf<String?>(null) }
+    val simpanBerkas = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val isi = simpanIsi
+        simpanIsi = null
+        if (uri != null && isi != null) vm.saveText(uri, isi)
+    }
+    val mulaiSimpan: (String, String) -> Unit = { nama, isi ->
+        simpanIsi = isi
+        simpanBerkas.launch(nama)
+    }
 
     LaunchedEffect(notice) {
         notice?.let {
@@ -249,12 +265,20 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
                         warnaAgen = warnaAgen(urutan),
                         bisaCobaLagi = index == 0 && !generating,
                         onRetry = { vm.retry(item.message.id) },
-                        onDelete = { vm.deleteMessage(item.message.id) }
+                        onDelete = { vm.deleteMessage(item.message.id) },
+                        onPreview = { htmlPratinjau = it },
+                        onSave = mulaiSimpan,
+                        onCopy = {
+                            clipboard.setText(AnnotatedString(item.message.content))
+                            vm.postNotice("Jawaban disalin.")
+                        }
                     )
                 }
             }
         }
     }
+
+    htmlPratinjau?.let { PratinjauSandbox(it) { htmlPratinjau = null } }
 
     if (dialogPeserta) {
         DialogPeserta(
@@ -430,7 +454,10 @@ private fun Gelembung(
     warnaAgen: Color,
     bisaCobaLagi: Boolean,
     onRetry: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onPreview: (String) -> Unit,
+    onSave: (String, String) -> Unit,
+    onCopy: () -> Unit
 ) {
     val m = item.message
     val dariPengguna = m.authorType == AuthorType.USER
@@ -454,7 +481,19 @@ private fun Gelembung(
                 }
                 item.attachments.forEach { LampiranPesan(it) }
                 if (m.content.isNotEmpty()) {
-                    SelectionContainer { Text(m.content) }
+                    if (dariPengguna) {
+                        SelectionContainer { Text(m.content) }
+                    } else {
+                        SelectionContainer { MarkdownText(m.content, onPreview, onSave) }
+                    }
+                }
+                if (!dariPengguna && m.content.isNotEmpty() && m.status == MessageStatus.DONE) {
+                    Row {
+                        TextButton(onClick = onCopy) { Text("Salin") }
+                        TextButton(onClick = { onSave("jawaban-${namaAgen.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "ai" }}.md", m.content) }) {
+                            Text("Simpan")
+                        }
+                    }
                 }
                 if (m.status == MessageStatus.STREAMING && m.content.isEmpty()) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

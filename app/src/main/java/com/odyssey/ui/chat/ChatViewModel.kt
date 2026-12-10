@@ -99,6 +99,21 @@ class ChatViewModel @Inject constructor(
     private var recordFile: java.io.File? = null
     private var recordJob: Job? = null
 
+    /** Menulis [isi] ke berkas pilihan pengguna (lewat pemilih berkas Android). */
+    fun saveText(uri: Uri, isi: String) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    storage.writeText(uri, isi)
+                    true
+                } catch (e: java.io.IOException) {
+                    false
+                }
+            }
+            _notice.value = if (ok) "Berkas disimpan." else "Gagal menyimpan berkas."
+        }
+    }
+
     fun clearNotice() {
         _notice.value = null
     }

@@ -53,6 +53,13 @@ class AttachmentStorage @Inject constructor(
         }
     }
 
+    /** Menulis teks ke lokasi yang dipilih pengguna lewat pemilih berkas. */
+    fun writeText(uri: Uri, text: String) {
+        val out = context.contentResolver.openOutputStream(uri, "wt")
+            ?: throw java.io.IOException("Tidak bisa menulis berkas.")
+        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+    }
+
     fun readBytes(path: String): ByteArray = File(path).readBytes()
 
     /** Membaca teks paling banyak [maxChars] karakter; pasangan kedua true bila isinya dipotong. */

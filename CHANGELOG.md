@@ -1,5 +1,11 @@
 # Catatan Perubahan
 
+## 0.8
+- Jawaban AI kini tampil rapi dengan Markdown: judul, tebal, miring, coret, daftar, kutipan, garis pemisah, tabel, dan teks kode.
+- Blok kode punya tombol Salin dan Simpan (ke berkas dengan ekstensi sesuai bahasa). Blok HTML dan SVG punya tombol Pratinjau.
+- Pratinjau berjalan di sandbox dalam aplikasi: JavaScript boleh berjalan, tetapi tanpa internet, tanpa akses berkas, dan tidak bisa membuka alamat lain.
+- Setiap jawaban selesai punya tombol Salin dan Simpan (berkas .md) untuk membawa hasil AI keluar dari aplikasi.
+
 ## 0.7
 - Parameter model per agen di editor agen: gaya menjawab (Presisi, Seimbang, Kreatif), penggeser Suhu dan Top-P, serta panjang jawaban maksimal, masing-masing dengan penjelasan singkat.
 - Batas disesuaikan penyedia: untuk Anthropic suhu dibatasi 0 sampai 1 dan Top-P disembunyikan karena tidak dipakai.

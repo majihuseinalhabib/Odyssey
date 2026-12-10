@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Nomor build otomatis dari GitHub Actions (dikirim lewat -PbuildNumber).
         versionCode = project.findProperty("buildNumber")?.toString()?.toIntOrNull()?.plus(1000) ?: 3
-        versionName = "0.7"
+        versionName = "0.8"
         // Jalur rilis APK ini (stabil, beta, atau alpha). Diisi oleh GitHub Actions; dipakai aplikasi
         // sebagai pilihan awal jalur pembaruan.
         val saluranBuild = project.findProperty("saluranBuild")?.toString() ?: "stabil"
