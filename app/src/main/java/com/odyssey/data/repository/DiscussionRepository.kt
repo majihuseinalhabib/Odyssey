@@ -2,6 +2,7 @@ package com.odyssey.data.repository
 
 import androidx.room.withTransaction
 import com.odyssey.data.local.OdysseyDatabase
+import com.odyssey.data.files.AttachmentStorage
 import com.odyssey.data.local.dao.DiscussionDao
 import com.odyssey.data.local.dao.MessageDao
 import com.odyssey.data.local.entity.AgentEntity
@@ -31,7 +32,8 @@ class NewAttachment(
 class DiscussionRepository @Inject constructor(
     private val db: OdysseyDatabase,
     private val discussionDao: DiscussionDao,
-    private val messageDao: MessageDao
+    private val messageDao: MessageDao,
+    private val storage: AttachmentStorage
 ) {
     fun observeDiscussions(): Flow<List<DiscussionEntity>> = discussionDao.observeAll()
 
@@ -150,9 +152,17 @@ class DiscussionRepository @Inject constructor(
         "Terputus karena aplikasi ditutup saat AI menjawab."
     )
 
-    suspend fun deleteMessage(messageId: String) = messageDao.delete(messageId)
+    suspend fun deleteMessage(messageId: String) {
+        val berkas = messageDao.attachmentsOfMessage(messageId)
+        messageDao.delete(messageId)
+        berkas.forEach { storage.delete(it.uri) }
+    }
 
-    suspend fun delete(discussionId: String) = discussionDao.delete(discussionId)
+    suspend fun delete(discussionId: String) {
+        val berkas = messageDao.attachmentsOfDiscussion(discussionId)
+        discussionDao.delete(discussionId)
+        berkas.forEach { storage.delete(it.uri) }
+    }
 
     private fun newId(): String = UUID.randomUUID().toString()
 

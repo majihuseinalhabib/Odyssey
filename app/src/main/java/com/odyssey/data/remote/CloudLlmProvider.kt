@@ -1,6 +1,9 @@
 package com.odyssey.data.remote
 
+import android.util.Base64
 import com.odyssey.domain.model.ApiStyle
+import com.odyssey.domain.model.AttachmentKind
+import com.odyssey.domain.model.ChatAttachment
 import com.odyssey.domain.model.ChatChunk
 import com.odyssey.domain.model.ChatMessage
 import com.odyssey.domain.model.ChatRequest
@@ -131,7 +134,7 @@ class CloudLlmProvider(
         val messages = JSONArray()
         val system = systemText(req.messages)
         if (system.isNotEmpty()) messages.put(turn("system", system))
-        mergedTurns(req.messages).forEach { messages.put(turn(if (it.role == Role.USER) "user" else "assistant", it.content)) }
+        mergedTurns(req.messages).forEach { messages.put(openAiTurn(it)) }
 
         return JSONObject().apply {
             put("model", req.model)
@@ -146,7 +149,7 @@ class CloudLlmProvider(
 
     private fun anthropicBody(req: ChatRequest): JSONObject {
         val messages = JSONArray()
-        mergedTurns(req.messages).forEach { messages.put(turn(if (it.role == Role.USER) "user" else "assistant", it.content)) }
+        mergedTurns(req.messages).forEach { messages.put(anthropicTurn(it)) }
         val system = systemText(req.messages)
 
         return JSONObject().apply {
@@ -162,13 +165,7 @@ class CloudLlmProvider(
 
     private fun geminiBody(req: ChatRequest): JSONObject {
         val contents = JSONArray()
-        mergedTurns(req.messages).forEach {
-            contents.put(
-                JSONObject()
-                    .put("role", if (it.role == Role.USER) "user" else "model")
-                    .put("parts", JSONArray().put(JSONObject().put("text", it.content)))
-            )
-        }
+        mergedTurns(req.messages).forEach { contents.put(geminiTurn(it)) }
         val config = JSONObject().apply {
             put("temperature", req.params.temperature)
             put("maxOutputTokens", req.params.maxTokens)
@@ -188,6 +185,89 @@ class CloudLlmProvider(
     private fun turn(role: String, content: String): JSONObject =
         JSONObject().put("role", role).put("content", content)
 
+    // ---------- Lampiran ----------
+
+    private fun supported(a: ChatAttachment): Boolean = when {
+        a.kind == AttachmentKind.IMAGE -> true
+        a.kind == AttachmentKind.AUDIO -> info.supportsAudio
+        a.mimeType == "application/pdf" -> info.supportsPdf
+        else -> false
+    }
+
+    private fun label(a: ChatAttachment): String = when {
+        a.kind == AttachmentKind.IMAGE -> "gambar"
+        a.kind == AttachmentKind.AUDIO -> "suara"
+        else -> "PDF"
+    }
+
+    /** Teks pesan ditambah catatan untuk lampiran yang tidak bisa dikirim ke penyedia ini. */
+    private fun textWithNotes(m: ChatMessage): String {
+        val notes = m.attachments.filterNot(::supported).joinToString("\n") {
+            "[Lampiran \"${it.name}\" tidak dikirim karena ${info.name} belum mendukung ${label(it)}.]"
+        }
+        return listOf(m.content, notes).filter { it.isNotBlank() }.joinToString("\n\n")
+    }
+
+    private fun b64(a: ChatAttachment): String = Base64.encodeToString(a.bytes, Base64.NO_WRAP)
+
+    private fun dataUri(a: ChatAttachment): String = "data:${a.mimeType};base64,${b64(a)}"
+
+    private fun openAiTurn(m: ChatMessage): JSONObject {
+        val role = if (m.role == Role.USER) "user" else "assistant"
+        val media = if (m.role == Role.USER) m.attachments.filter(::supported) else emptyList()
+        val text = textWithNotes(m)
+        if (media.isEmpty()) return turn(role, text)
+        val parts = JSONArray()
+        if (text.isNotBlank()) parts.put(JSONObject().put("type", "text").put("text", text))
+        media.forEach { a ->
+            if (a.kind == AttachmentKind.IMAGE) {
+                parts.put(
+                    JSONObject().put("type", "image_url")
+                        .put("image_url", JSONObject().put("url", dataUri(a)))
+                )
+            } else {
+                parts.put(
+                    JSONObject().put("type", "file").put(
+                        "file",
+                        JSONObject().put("filename", a.name).put("file_data", dataUri(a))
+                    )
+                )
+            }
+        }
+        return JSONObject().put("role", role).put("content", parts)
+    }
+
+    private fun anthropicTurn(m: ChatMessage): JSONObject {
+        val role = if (m.role == Role.USER) "user" else "assistant"
+        val media = if (m.role == Role.USER) m.attachments.filter(::supported) else emptyList()
+        val text = textWithNotes(m)
+        if (media.isEmpty()) return turn(role, text)
+        val parts = JSONArray()
+        media.forEach { a ->
+            val source = JSONObject().put("type", "base64").put("media_type", a.mimeType).put("data", b64(a))
+            val type = if (a.kind == AttachmentKind.IMAGE) "image" else "document"
+            parts.put(JSONObject().put("type", type).put("source", source))
+        }
+        if (text.isNotBlank()) parts.put(JSONObject().put("type", "text").put("text", text))
+        return JSONObject().put("role", role).put("content", parts)
+    }
+
+    private fun geminiTurn(m: ChatMessage): JSONObject {
+        val parts = JSONArray()
+        val media = if (m.role == Role.USER) m.attachments.filter(::supported) else emptyList()
+        media.forEach { a ->
+            parts.put(
+                JSONObject().put(
+                    "inlineData",
+                    JSONObject().put("mimeType", a.mimeType).put("data", b64(a))
+                )
+            )
+        }
+        val text = textWithNotes(m)
+        if (text.isNotBlank() || parts.length() == 0) parts.put(JSONObject().put("text", text))
+        return JSONObject().put("role", if (m.role == Role.USER) "user" else "model").put("parts", parts)
+    }
+
     private fun systemText(messages: List<ChatMessage>): String =
         messages.filter { it.role == Role.SYSTEM }.joinToString("\n\n") { it.content }.trim()
 
@@ -195,10 +275,13 @@ class CloudLlmProvider(
     private fun mergedTurns(messages: List<ChatMessage>): List<ChatMessage> {
         val out = mutableListOf<ChatMessage>()
         for (m in messages) {
-            if (m.role == Role.SYSTEM || m.content.isBlank()) continue
+            if (m.role == Role.SYSTEM || (m.content.isBlank() && m.attachments.isEmpty())) continue
             val last = out.lastOrNull()
             if (last != null && last.role == m.role) {
-                out[out.lastIndex] = last.copy(content = last.content + "\n\n" + m.content)
+                out[out.lastIndex] = last.copy(
+                    content = listOf(last.content, m.content).filter { it.isNotBlank() }.joinToString("\n\n"),
+                    attachments = last.attachments + m.attachments
+                )
             } else {
                 out.add(m)
             }

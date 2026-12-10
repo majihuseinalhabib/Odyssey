@@ -10,7 +10,11 @@ data class ProviderInfo(
     val baseUrl: String,
     /** Hanya saran awal. Nama model sering berubah, jadi selalu bisa diubah pengguna. */
     val defaultModel: String,
-    val keyUrl: String
+    val keyUrl: String,
+    /** Penyedia menerima berkas PDF langsung. */
+    val supportsPdf: Boolean = false,
+    /** Penyedia menerima rekaman suara langsung. */
+    val supportsAudio: Boolean = false
 )
 
 object ProviderCatalog {
@@ -21,7 +25,9 @@ object ProviderCatalog {
             style = ApiStyle.GEMINI,
             baseUrl = "https://generativelanguage.googleapis.com/v1beta",
             defaultModel = "gemini-2.5-flash",
-            keyUrl = "aistudio.google.com/apikey"
+            keyUrl = "aistudio.google.com/apikey",
+            supportsPdf = true,
+            supportsAudio = true
         ),
         ProviderInfo(
             id = ProviderId.OPENAI,
@@ -29,7 +35,8 @@ object ProviderCatalog {
             style = ApiStyle.OPENAI_COMPATIBLE,
             baseUrl = "https://api.openai.com/v1",
             defaultModel = "gpt-4o-mini",
-            keyUrl = "platform.openai.com/api-keys"
+            keyUrl = "platform.openai.com/api-keys",
+            supportsPdf = true
         ),
         ProviderInfo(
             id = ProviderId.ANTHROPIC,
@@ -37,7 +44,8 @@ object ProviderCatalog {
             style = ApiStyle.ANTHROPIC,
             baseUrl = "https://api.anthropic.com/v1",
             defaultModel = "claude-haiku-5-5",
-            keyUrl = "console.anthropic.com/settings/keys"
+            keyUrl = "console.anthropic.com/settings/keys",
+            supportsPdf = true
         ),
         ProviderInfo(
             id = ProviderId.GROQ,
@@ -53,7 +61,8 @@ object ProviderCatalog {
             style = ApiStyle.OPENAI_COMPATIBLE,
             baseUrl = "https://openrouter.ai/api/v1",
             defaultModel = "openrouter/auto",
-            keyUrl = "openrouter.ai/keys"
+            keyUrl = "openrouter.ai/keys",
+            supportsPdf = true
         )
     )
 

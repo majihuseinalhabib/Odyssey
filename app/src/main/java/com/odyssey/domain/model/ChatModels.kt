@@ -2,9 +2,18 @@ package com.odyssey.domain.model
 
 enum class Role { SYSTEM, USER, ASSISTANT }
 
+/** Lampiran yang dikirim apa adanya ke penyedia: gambar, PDF, atau rekaman suara. */
+class ChatAttachment(
+    val kind: AttachmentKind,
+    val mimeType: String,
+    val name: String,
+    val bytes: ByteArray
+)
+
 data class ChatMessage(
     val role: Role,
-    val content: String
+    val content: String,
+    val attachments: List<ChatAttachment> = emptyList()
 )
 
 data class GenerationParams(

@@ -1,5 +1,13 @@
 package com.odyssey.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,13 +35,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -41,6 +56,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +65,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +73,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,8 +84,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.odyssey.data.local.entity.AgentEntity
 import com.odyssey.data.local.entity.MessageWithAttachments
+import androidx.core.content.ContextCompat
+import com.odyssey.data.files.decodeThumbnail
+import com.odyssey.data.local.entity.AttachmentEntity
+import com.odyssey.domain.model.AttachmentKind
 import com.odyssey.domain.model.AuthorType
 import com.odyssey.domain.model.MessageStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,7 +101,31 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
     val agents by vm.agents.collectAsStateWithLifecycle()
     val semuaAgen by vm.allAgents.collectAsStateWithLifecycle()
     val generating by vm.generating.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
+    val rekam by vm.recordingSeconds.collectAsStateWithLifecycle()
+    val notice by vm.notice.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(notice) {
+        notice?.let {
+            snackbar.showSnackbar(it)
+            vm.clearNotice()
+        }
+    }
+
+    val pilihGambar = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(5)
+    ) { vm.addUris(it) }
+    val pilihBerkas = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { vm.addUris(it) }
+    val izinMik = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { diberi ->
+        if (diberi) vm.startRecording() else vm.postNotice("Izin mikrofon diperlukan untuk merekam suara.")
+    }
     var dialogPeserta by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val grup = agents.size > 1
@@ -85,6 +137,7 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -127,6 +180,21 @@ fun ChatScreen(onBack: () -> Unit, vm: ChatViewModel = hiltViewModel()) {
                 onInput = { input = it },
                 agents = agents,
                 generating = generating,
+                pending = pending,
+                rekamDetik = rekam,
+                onPilihGambar = {
+                    pilihGambar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onPilihBerkas = { pilihBerkas.launch(arrayOf("*/*")) },
+                onRekam = {
+                    val punyaIzin = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (punyaIzin) vm.startRecording() else izinMik.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                onHapusLampiran = vm::removePending,
+                onBatalRekam = vm::cancelRecording,
+                onSelesaiRekam = vm::stopRecording,
                 adaPesan = messages.isNotEmpty(),
                 onMention = { tag ->
                     val jeda = if (input.isEmpty() || input.endsWith(" ") || input.endsWith("\n")) "" else " "
@@ -214,6 +282,14 @@ private fun BarisInput(
     onInput: (String) -> Unit,
     agents: List<AgentEntity>,
     generating: Boolean,
+    pending: List<PendingAttachment>,
+    rekamDetik: Int?,
+    onPilihGambar: () -> Unit,
+    onPilihBerkas: () -> Unit,
+    onRekam: () -> Unit,
+    onHapusLampiran: (String) -> Unit,
+    onBatalRekam: () -> Unit,
+    onSelesaiRekam: () -> Unit,
     adaPesan: Boolean,
     onMention: (String) -> Unit,
     onSend: () -> Unit,
@@ -258,7 +334,71 @@ private fun BarisInput(
                     )
                 }
             }
+            if (pending.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    pending.forEach { p ->
+                        AssistChip(
+                            onClick = { onHapusLampiran(p.id) },
+                            label = {
+                                Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+                            },
+                            leadingIcon = {
+                                Icon(ikonLampiran(p.kind), contentDescription = null, modifier = Modifier.size(18.dp))
+                            },
+                            trailingIcon = {
+                                Icon(Icons.Filled.Close, contentDescription = "Hapus lampiran", modifier = Modifier.size(16.dp))
+                            }
+                        )
+                    }
+                }
+            }
+            if (rekamDetik != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Merekam ${rekamDetik / 60}:${(rekamDetik % 60).toString().padStart(2, '0')}",
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onBatalRekam) { Text("Batal") }
+                    TextButton(onClick = onSelesaiRekam) { Text("Selesai") }
+                }
+            }
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Bottom) {
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menu = true }, enabled = enabled && !generating && rekamDetik == null) {
+                        Icon(Icons.Filled.AttachFile, contentDescription = "Lampirkan")
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Gambar") },
+                            leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                            onClick = { menu = false; onPilihGambar() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Berkas (PDF, teks, kode)") },
+                            leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
+                            onClick = { menu = false; onPilihBerkas() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Rekam suara") },
+                            leadingIcon = { Icon(Icons.Filled.Mic, contentDescription = null) },
+                            onClick = { menu = false; onRekam() }
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = input,
                     onValueChange = onInput,
@@ -274,7 +414,7 @@ private fun BarisInput(
                         Icon(Icons.Filled.Stop, contentDescription = "Berhenti")
                     }
                 } else {
-                    FilledIconButton(onClick = onSend, enabled = enabled && input.isNotBlank()) {
+                    FilledIconButton(onClick = onSend, enabled = enabled && rekamDetik == null && (input.isNotBlank() || pending.isNotEmpty())) {
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim")
                     }
                 }
@@ -312,6 +452,7 @@ private fun Gelembung(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+                item.attachments.forEach { LampiranPesan(it) }
                 if (m.content.isNotEmpty()) {
                     SelectionContainer { Text(m.content) }
                 }
@@ -381,4 +522,43 @@ private fun DialogPeserta(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
+}
+
+private fun ikonLampiran(kind: AttachmentKind) = when (kind) {
+    AttachmentKind.IMAGE -> Icons.Filled.Image
+    AttachmentKind.AUDIO -> Icons.Filled.Mic
+    else -> Icons.Filled.Description
+}
+
+/** Gambar tampil sebagai gambar kecil; jenis lain sebagai kartu dengan nama dan ukuran berkas. */
+@Composable
+private fun LampiranPesan(a: AttachmentEntity) {
+    if (a.kind == AttachmentKind.IMAGE) {
+        val bitmap by produceState<Bitmap?>(initialValue = null, a.uri) {
+            value = withContext(Dispatchers.IO) { decodeThumbnail(a.uri, 480) }
+        }
+        val bm = bitmap
+        if (bm != null) {
+            Image(
+                bitmap = bm.asImageBitmap(),
+                contentDescription = a.displayName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .widthIn(max = 240.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
+            return
+        }
+    }
+    val ukuran = Formatter.formatShortFileSize(LocalContext.current, a.sizeBytes)
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(ikonLampiran(a.kind), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(a.displayName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ukuran, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
 }

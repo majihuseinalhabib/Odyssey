@@ -1,5 +1,11 @@
 # Catatan Perubahan
 
+## 0.6
+- Lampiran di chat: gambar (dikecilkan otomatis), PDF, berkas teks/kode, dan rekaman suara lewat tombol klip kertas. Teks dan kode dibaca langsung oleh semua model; gambar didukung semua penyedia, PDF oleh Gemini, OpenAI, Anthropic, dan OpenRouter, suara oleh Gemini.
+- Bila penyedia belum mendukung suatu lampiran, lampiran itu tidak dikirim dan AI diberi tahu lewat catatan, bukan gagal diam-diam.
+- Lampiran disalin ke penyimpanan privat aplikasi dan ikut terhapus bersama pesannya. Hanya 4 pesan terakhir yang membawa berkas biner yang dikirim ulang agar kuota token hemat.
+- Rekam suara hingga 5 menit dengan izin mikrofon yang diminta saat pertama dipakai.
+
 ## 0.5
 - Diskusi multi-AI: pilih beberapa agen saat membuat diskusi, dan ubah pesertanya kapan saja lewat ikon peserta di layar chat.
 - Panggil agen tertentu dengan @Nama (atau @semua). Tanpa sebutan, semua peserta menjawab bergantian dan masing-masing membaca jawaban agen sebelumnya. Chip @Nama di atas kolom pesan mempermudah pengetikan.

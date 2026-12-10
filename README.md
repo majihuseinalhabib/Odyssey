@@ -41,7 +41,7 @@ app/src/main/java/com/odyssey
 3. Lapisan jaringan dan BYOK (selesai)
 4. Chat satu AI dengan streaming (selesai)
 5. Multi-agen (selesai)
-6. Multimodal
+6. Multimodal (selesai)
 7. Pengaturan parameter model
 8. Kreasi, sandbox, ekspor
 9. AI lokal on-device

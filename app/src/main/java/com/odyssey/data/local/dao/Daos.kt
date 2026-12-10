@@ -84,6 +84,15 @@ interface MessageDao {
     @Insert
     suspend fun insertAttachments(items: List<AttachmentEntity>)
 
+    @Query("SELECT * FROM attachments WHERE messageId = :messageId")
+    suspend fun attachmentsOfMessage(messageId: String): List<AttachmentEntity>
+
+    @Query(
+        "SELECT a.* FROM attachments a INNER JOIN messages m ON a.messageId = m.id " +
+            "WHERE m.discussionId = :discussionId"
+    )
+    suspend fun attachmentsOfDiscussion(discussionId: String): List<AttachmentEntity>
+
     @Query("UPDATE messages SET content = :content, status = :status, error = :error WHERE id = :id")
     suspend fun update(id: String, content: String, status: MessageStatus, error: String?)
 
